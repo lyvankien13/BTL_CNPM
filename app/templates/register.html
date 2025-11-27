@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đăng ký</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    @keyframes blink { from { opacity: 1; } to { opacity: .25; } }
+    .flag-blink { display:inline-block; margin-left:6px; animation: blink 1s infinite alternate; filter: drop-shadow(0 0 2px rgba(255,0,0,.5)); }
+  </style>
+</head>
+<body class="bg-light">
+  <div class="container py-5" style="min-height: 100vh;">
+    <div class="row g-4 align-items-center">
+      <!-- Cột trái: Thông báo hệ thống -->
+      <div class="col-12 col-lg-7">
+        <div class="card shadow-sm">
+          <div class="card-header fw-semibold">Thông báo hệ thống</div>
+          <div class="card-body">
+            <ul class="list-group list-group-flush">
+              <li class="list-group-item">
+                Hướng dẫn: Điền đúng vai trò (User/Doctor/Admin) để dùng tính năng phù hợp
+                <span class="flag-blink">🇻🇳</span>
+              </li>
+              <li class="list-group-item">
+                Chính sách bảo mật dữ liệu cá nhân đã được cập nhật
+                <span class="flag-blink">🇻🇳</span>
+              </li>
+              <li class="list-group-item">
+                Liên hệ hỗ trợ: support@healthapp.local
+                <span class="flag-blink">🇻🇳</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Hướng dẫn & Tính năng (đã chuyển sang dạng Accordion) -->
+        <div class="card shadow-sm mt-3">
+          <div class="card-header fw-semibold">Hướng dẫn & Tính năng</div>
+          <div class="card-body">
+            <div class="accordion" id="helpAccordionRegister">
+              <div class="accordion-item">
+                <h2 class="accordion-header">
+                  <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#helpUserReg" aria-expanded="false" aria-controls="helpUserReg">
+                    Hướng dẫn cho Người dùng
+                  </button>
+                </h2>
+                <div id="helpUserReg" class="accordion-collapse collapse" data-bs-parent="#helpAccordionRegister">
+                  <div class="accordion-body">
+                    <ul class="small mb-0">
+                      <li>Đăng ký/Đăng nhập và xác định vai trò.</li>
+                      <li>Cập nhật hồ sơ mỗi 7 ngày.</li>
+                      <li>Điền thông tin sức khỏe và xem phân tích.</li>
+                      <li>Tham gia phòng chat, đặt lịch khám.</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              <div class="accordion-item mt-2">
+                <h2 class="accordion-header">
+                  <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#helpDoctorReg" aria-expanded="false" aria-controls="helpDoctorReg">
+                    Hướng dẫn cho Bác sĩ
+                  </button>
+                </h2>
+                <div id="helpDoctorReg" class="accordion-collapse collapse" data-bs-parent="#helpAccordionRegister">
+                  <div class="accordion-body">
+                    <ul class="small mb-0">
+                      <li>Đăng nhập vai trò Doctor.</li>
+                      <li>Hỗ trợ tư vấn trong phòng chat.</li>
+                      <li>Quản lý lịch hẹn từ bệnh nhân.</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              <div class="accordion-item mt-2">
+                <h2 class="accordion-header">
+                  <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ratingReg" aria-expanded="false" aria-controls="ratingReg">
+                    Đánh giá trải nghiệm
+                  </button>
+                </h2>
+                <div id="ratingReg" class="accordion-collapse collapse" data-bs-parent="#helpAccordionRegister">
+                  <div class="accordion-body">
+                    <form id="quickRate" class="row g-2 align-items-center small">
+                      <div class="col-auto">Mức độ hài lòng:</div>
+                      <div class="col-auto">
+                        <select class="form-select form-select-sm" name="rate">
+                          <option>Rất tốt</option>
+                          <option>Tốt</option>
+                          <option>Bình thường</option>
+                          <option>Cần cải thiện</option>
+                        </select>
+                      </div>
+                      <div class="col-auto">
+                        <button class="btn btn-outline-primary btn-sm" type="submit">Gửi</button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </div>
+
+              <div class="accordion-item mt-2">
+                <h2 class="accordion-header">
+                  <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#featuresReg" aria-expanded="false" aria-controls="featuresReg">
+                    Chức năng chính
+                  </button>
+                </h2>
+                <div id="featuresReg" class="accordion-collapse collapse" data-bs-parent="#helpAccordionRegister">
+                  <div class="accordion-body">
+                    <ul class="small mb-0">
+                      <li>Chat thời gian thực, ghim tin nhắn.</li>
+                      <li>Phân tích sức khỏe (BMI) và định hướng tập luyện.</li>
+                      <li>Đặt lịch khám với bác sĩ.</li>
+                      <li>Trang Admin xem người dùng và nhật ký chat.</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cột phải: Form đăng ký -->
+      <div class="col-12 col-lg-5">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, msg in messages %}
+              <div class="alert alert-{{ 'warning' if category=='danger' else category }} alert-dismissible fade show" role="alert">
+                {{ msg }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <div class="card shadow-sm">
+          <div class="card-body">
+            <h3 class="mb-3 text-center">Đăng ký</h3>
+            <form method="POST" class="vstack gap-3">
+              <div>
+                <label class="form-label">Họ tên</label>
+                <input name="name" class="form-control" required>
+              </div>
+              <div>
+                <label class="form-label">Email (@tnut.edu.vn)</label>
+                <input name="email" type="email" class="form-control" required
+                       pattern="^[A-Za-z0-9._%+-]+@tnut\.edu\.vn$"
+                       title="Chỉ chấp nhận email kết thúc bằng @tnut.edu.vn">
+                <div class="form-text">Chỉ chấp nhận email thuộc miền @tnut.edu.vn</div>
+              </div>
+              <div>
+                <label class="form-label">Mật khẩu</label>
+                <input type="password" name="password" class="form-control" required>
+              </div>
+              <div>
+                <label class="form-label">Vai trò</label>
+                <select name="role" class="form-select">
+                  <option>User</option>
+                  <option>Doctor</option>
+                  <option>Admin</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-primary w-100">Đăng ký</button>
+            </form>
+            <div class="text-center mt-3">
+              <a href="{{ url_for('auth.login') }}">Đã có tài khoản? Đăng nhập</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // Xử lý gửi đánh giá nhanh (client-side)
+    const quickRate = document.getElementById('quickRate');
+    if (quickRate) {
+      quickRate.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const sel = quickRate.querySelector('select[name="rate"]');
+        alert('Cảm ơn bạn đã đánh giá: ' + (sel ? sel.value : ''));
+        quickRate.reset();
+      });
+    }
+  </script>
+</body>
+</html>

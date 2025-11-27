@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đăng nhập</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    @keyframes blink { from { opacity: 1; } to { opacity: .25; } }
+    .flag-blink { display:inline-block; margin-left:6px; animation: blink 1s infinite alternate; filter: drop-shadow(0 0 2px rgba(255,0,0,.5)); }
+  </style>
+</head>
+<body class="bg-light">
+  <div class="container py-5" style="min-height: 100vh;">
+    <div class="row g-4 align-items-center">
+      <!-- Cột trái: Thông báo hệ thống -->
+      <div class="col-12 col-lg-7">
+        <div class="card shadow-sm">
+          <div class="card-header fw-semibold">Thông báo hệ thống</div>
+          <div class="card-body">
+            <ul class="list-group list-group-flush">
+              <li class="list-group-item">
+                Nâng cấp bảo mật tài khoản: bật thông báo qua email khi đăng nhập bất thường
+                <span class="flag-blink">🇻🇳</span>
+              </li>
+              <li class="list-group-item">
+                Lịch bảo trì hệ thống: 00:00–02:00 Chủ nhật hàng tuần
+                <span class="flag-blink">🇻🇳</span>
+              </li>
+              <li class="list-group-item">
+                Mẹo: Cập nhật hồ sơ mỗi 7 ngày để đảm bảo dữ liệu luôn chính xác
+                <span class="flag-blink">🇻🇳</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Hướng dẫn & Tính năng (đã chuyển sang dạng Accordion) -->
+        <div class="card shadow-sm mt-3">
+          <div class="card-header fw-semibold">Hướng dẫn & Tính năng</div>
+          <div class="card-body">
+            <div class="accordion" id="helpAccordionLogin">
+              <div class="accordion-item">
+                <h2 class="accordion-header">
+                  <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#helpUserLogin" aria-expanded="false" aria-controls="helpUserLogin">
+                    Hướng dẫn cho Người dùng
+                  </button>
+                </h2>
+                <div id="helpUserLogin" class="accordion-collapse collapse" data-bs-parent="#helpAccordionLogin">
+                  <div class="accordion-body">
+                    <ul class="small mb-0">
+                      <li>Đăng ký/Đăng nhập tài khoản.</li>
+                      <li>Cập nhật hồ sơ mỗi 7 ngày.</li>
+                      <li>Điền thông tin sức khỏe và xem phân tích.</li>
+                      <li>Vào phòng chat riêng tư với bác sĩ.</li>
+                      <li>Đặt lịch khám trực tiếp trong trang chat.</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              <div class="accordion-item mt-2">
+                <h2 class="accordion-header">
+                  <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#helpDoctorLogin" aria-expanded="false" aria-controls="helpDoctorLogin">
+                    Hướng dẫn cho Bác sĩ
+                  </button>
+                </h2>
+                <div id="helpDoctorLogin" class="accordion-collapse collapse" data-bs-parent="#helpAccordionLogin">
+                  <div class="accordion-body">
+                    <ul class="small mb-0">
+                      <li>Đăng nhập bằng vai trò Doctor.</li>
+                      <li>Trao đổi tại phòng chat do người dùng tạo.</li>
+                      <li>Xem lịch hẹn từ bệnh nhân và sắp xếp tư vấn.</li>
+                      <li>Ghim tin nhắn quan trọng khi tư vấn.</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              <div class="accordion-item mt-2">
+                <h2 class="accordion-header">
+                  <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ratingLogin" aria-expanded="false" aria-controls="ratingLogin">
+                    Đánh giá trải nghiệm
+                  </button>
+                </h2>
+                <div id="ratingLogin" class="accordion-collapse collapse" data-bs-parent="#helpAccordionLogin">
+                  <div class="accordion-body">
+                    <p class="small text-muted mb-2">Hãy cho biết cảm nhận của bạn để chúng tôi cải thiện tốt hơn.</p>
+                    <button class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#surveyModal">
+                      Đánh giá nhanh
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="accordion-item mt-2">
+                <h2 class="accordion-header">
+                  <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#featuresLogin" aria-expanded="false" aria-controls="featuresLogin">
+                    Chức năng chính
+                  </button>
+                </h2>
+                <div id="featuresLogin" class="accordion-collapse collapse" data-bs-parent="#helpAccordionLogin">
+                  <div class="accordion-body">
+                    <ul class="small mb-0">
+                      <li>Chat thời gian thực, ghim tin nhắn.</li>
+                      <li>Phân tích sức khỏe (BMI) và định hướng tập luyện.</li>
+                      <li>Đặt lịch khám với bác sĩ.</li>
+                      <li>Bảng điều khiển Admin (quản lý người dùng, log chat).</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cột phải: Form đăng nhập -->
+      <div class="col-12 col-lg-5">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, msg in messages %}
+              <div class="alert alert-{{ 'warning' if category=='danger' else category }} alert-dismissible fade show" role="alert">
+                {{ msg }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <div class="card shadow-sm">
+          <div class="card-body">
+            <h3 class="mb-3 text-center">Đăng nhập</h3>
+            <form method="POST" class="vstack gap-3">
+              <div>
+                <label class="form-label">Email</label>
+                <input name="email" type="email" class="form-control" required>
+              </div>
+              <div>
+                <label class="form-label">Mật khẩu</label>
+                <input type="password" name="password" class="form-control" required>
+              </div>
+              <button type="submit" class="btn btn-primary w-100">Đăng nhập</button>
+            </form>
+            <div class="text-center mt-3">
+              <a href="{{ url_for('auth.register') }}">Tạo tài khoản mới</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tính năng bổ sung dưới phần đăng nhập -->
+    <hr class="my-5">
+    <div class="row g-4">
+      <!-- Khảo sát đánh giá -->
+      <div class="col-12 col-lg-6">
+        <div class="card shadow-sm h-100">
+          <div class="card-body">
+            <h5 class="card-title">Khảo sát đánh giá</h5>
+            <p class="text-muted">Giúp chúng tôi cải thiện trải nghiệm của bạn.</p>
+            <button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#surveyModal">Bắt đầu khảo sát</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tra cứu bệnh thường gặp -->
+      <div class="col-12 col-lg-6">
+        <div class="card shadow-sm h-100">
+          <div class="card-body">
+            <h5 class="card-title">Tra cứu các bệnh thường gặp</h5>
+            <input id="diseaseSearch" class="form-control mb-3" placeholder="Nhập từ khóa: cảm cúm, sốt, ho...">
+            <ul id="diseaseList" class="list-group small"></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cách phòng tránh bệnh -->
+      <div class="col-12 col-lg-6">
+        <div class="card shadow-sm h-100">
+          <div class="card-body">
+            <h5 class="card-title">Cách phòng tránh bệnh thường gặp</h5>
+            <ul class="mb-0">
+              <li>Rửa tay thường xuyên, che miệng khi ho/hắt hơi.</li>
+              <li>Ăn chín uống sôi, bổ sung rau xanh và trái cây.</li>
+              <li>Ngủ đủ giấc, tập thể dục đều đặn.</li>
+              <li>Tiêm phòng theo khuyến cáo, khám sức khỏe định kỳ.</li>
+              <li>Tránh tiếp xúc gần khi có triệu chứng hô hấp.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tra cứu công dụng thuốc -->
+      <div class="col-12 col-lg-6">
+        <div class="card shadow-sm h-100">
+          <div class="card-body">
+            <h5 class="card-title">Tra cứu công dụng thuốc</h5>
+            <input id="drugSearch" class="form-control mb-3" placeholder="Nhập tên thuốc: paracetamol, ibuprofen...">
+            <ul id="drugList" class="list-group small"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Khảo sát -->
+  <div class="modal fade" id="surveyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <form class="modal-content" id="surveyForm">
+        <div class="modal-header">
+          <h5 class="modal-title">Khảo sát nhanh</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+        <div class="modal-body vstack gap-3">
+          <div>
+            <label class="form-label">Bạn đánh giá trải nghiệm đăng nhập?</label>
+            <select class="form-select" name="exp">
+              <option>Tốt</option>
+              <option>Bình thường</option>
+              <option>Cần cải thiện</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Tốc độ tải trang?</label>
+            <select class="form-select" name="speed">
+              <option>Nhanh</option>
+              <option>Trung bình</option>
+              <option>Chậm</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Góp ý thêm</label>
+            <textarea class="form-control" name="note" rows="2" placeholder="Ý kiến của bạn..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" type="submit">Gửi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // === Dữ liệu mẫu (client-side) ===
+    const diseases = [
+      { name: 'Cảm cúm', desc: 'Sốt nhẹ, ho, sổ mũi, đau họng. Nghỉ ngơi, uống nhiều nước.' },
+      { name: 'Sốt xuất huyết', desc: 'Sốt cao, đau đầu, phát ban; cần đến cơ sở y tế.' },
+      { name: 'Viêm họng', desc: 'Đau rát họng, nuốt đau; súc họng nước muối ấm.' },
+      { name: 'Tiêu chảy', desc: 'Đi phân lỏng; bù nước điện giải, ăn nhẹ.' },
+      { name: 'Dị ứng thời tiết', desc: 'Hắt hơi, ngứa mũi, chảy nước mắt; tránh tác nhân dị ứng.' },
+    ];
+
+    const drugs = [
+      { name: 'Paracetamol', use: 'Giảm đau, hạ sốt. Không vượt liều khuyến cáo.' },
+      { name: 'Ibuprofen', use: 'Chống viêm, giảm đau; thận trọng với bệnh dạ dày.' },
+      { name: 'Loperamide', use: 'Giảm tiêu chảy cấp; không dùng khi có sốt cao/huyết trong phân.' },
+      { name: 'Vitamin C', use: 'Hỗ trợ miễn dịch, chống oxy hóa.' },
+      { name: 'ORS (Oresol)', use: 'Bù nước điện giải trong tiêu chảy/mất nước.' },
+    ];
+
+    // === Render & filter ===
+    const diseaseList = document.getElementById('diseaseList');
+    const drugList = document.getElementById('drugList');
+    const diseaseSearch = document.getElementById('diseaseSearch');
+    const drugSearch = document.getElementById('drugSearch');
+
+    function renderList(container, items, mapItem) {
+      container.innerHTML = '';
+      if (!items.length) {
+        const li = document.createElement('li');
+        li.className = 'list-group-item text-muted';
+        li.textContent = 'Không có kết quả';
+        container.appendChild(li);
+        return;
+      }
+      items.forEach(it => {
+        const li = document.createElement('li');
+        li.className = 'list-group-item';
+        li.innerHTML = mapItem(it);
+        container.appendChild(li);
+      });
+    }
+
+    function filterDiseases() {
+      const q = (diseaseSearch.value || '').toLowerCase().trim();
+      const list = diseases.filter(d => d.name.toLowerCase().includes(q) || d.desc.toLowerCase().includes(q));
+      renderList(diseaseList, list, d => `<strong>${d.name}</strong><br><small class="text-muted">${d.desc}</small>`);
+    }
+
+    function filterDrugs() {
+      const q = (drugSearch.value || '').toLowerCase().trim();
+      const list = drugs.filter(d => d.name.toLowerCase().includes(q) || d.use.toLowerCase().includes(q));
+      renderList(drugList, list, d => `<strong>${d.name}</strong><br><small class="text-muted">${d.use}</small>`);
+    }
+
+    diseaseSearch.addEventListener('input', filterDiseases);
+    drugSearch.addEventListener('input', filterDrugs);
+    // Khởi tạo danh sách mặc định
+    filterDiseases();
+    filterDrugs();
+
+    // === Xử lý khảo sát ===
+    document.getElementById('surveyForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      // Có thể gửi AJAX lên server trong tương lai
+      alert('Cảm ơn bạn đã gửi khảo sát!');
+      const modalEl = document.getElementById('surveyModal');
+      const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+      modal.hide();
+      this.reset();
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

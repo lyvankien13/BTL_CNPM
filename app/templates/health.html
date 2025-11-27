@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thông tin sức khỏe</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+  <nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+      <span class="navbar-brand">Thông tin sức khỏe - {{ user.name }}</span>
+      <a class="btn btn-outline-light btn-sm" href="{{ url_for('auth.logout') }}">Đăng xuất</a>
+    </div>
+  </nav>
+
+  <div class="container my-4">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, msg in messages %}
+          <div class="alert alert-{{ 'warning' if category=='danger' else category }} alert-dismissible fade show" role="alert">
+            {{ msg }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="row justify-content-center">
+      <div class="col-12 col-lg-8">
+        <div class="card shadow-sm">
+          <div class="card-header fw-semibold">Thông tin sức khỏe tổng thể</div>
+          <div class="card-body">
+            <form method="POST" class="row g-3">
+              <div class="col-12 col-md-4">
+                <label class="form-label">Tuổi</label>
+                <input name="age" type="number" min="0" class="form-control" value="{{ (health.age if health else (user.health_info.age if user.health_info else '')) if user.health_info is defined else '' }}" required>
+              </div>
+              <div class="col-6 col-md-4">
+                <label class="form-label">Chiều cao (cm)</label>
+                <input name="height_cm" type="number" min="0" class="form-control" value="{{ (health.height_cm if health else (user.health_info.height_cm if user.health_info else '')) if user.health_info is defined else '' }}" required>
+              </div>
+              <div class="col-6 col-md-4">
+                <label class="form-label">Cân nặng (kg)</label>
+                <input name="weight_kg" type="number" min="0" class="form-control" value="{{ (health.weight_kg if health else (user.health_info.weight_kg if user.health_info else '')) if user.health_info is defined else '' }}" required>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label class="form-label">Nhóm máu</label>
+                <select name="blood_type" class="form-select">
+                  {% set bt = (health.blood_type if health else (user.health_info.blood_type if user.health_info else '')) if user.health_info is defined else '' %}
+                  {% for o in ['','A+','A-','B+','B-','AB+','AB-','O+','O-'] %}
+                    <option value="{{ o }}" {{ 'selected' if o==bt else '' }}>{{ o if o else 'Không rõ' }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label">Lối sống</label>
+                <select name="lifestyle" class="form-select">
+                  {% set lf = (health.lifestyle if health else (user.health_info.lifestyle if user.health_info else '')) if user.health_info is defined else '' %}
+                  {% for o in ['Không hút/rượu','Có hút thuốc','Có dùng rượu','Cả hai','Khác'] %}
+                    <option value="{{ o }}" {{ 'selected' if o==lf else '' }}>{{ o }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="col-12">
+                <label class="form-label">Dị ứng</label>
+                <input name="allergies" class="form-control" placeholder="Ví dụ: Hải sản, phấn hoa" value="{{ (health.allergies if health else (user.health_info.allergies if user.health_info else '')) if user.health_info is defined else '' }}">
+              </div>
+
+              <div class="col-12">
+                <label class="form-label">Bệnh lý nền</label>
+                <input name="chronic_conditions" class="form-control" placeholder="Ví dụ: Tiểu đường, cao huyết áp" value="{{ (health.chronic_conditions if health else (user.health_info.chronic_conditions if user.health_info else '')) if user.health_info is defined else '' }}">
+              </div>
+
+              <div class="col-12">
+                <label class="form-label">Thuốc đang dùng</label>
+                <input name="medications" class="form-control" placeholder="Ví dụ: Metformin 500mg" value="{{ (health.medications if health else (user.health_info.medications if user.health_info else '')) if user.health_info is defined else '' }}">
+              </div>
+
+              <div class="col-12">
+                <label class="form-label">Liên hệ khẩn cấp</label>
+                <input name="emergency_contact" class="form-control" placeholder="Tên - SĐT" value="{{ (health.emergency_contact if health else (user.health_info.emergency_contact if user.health_info else '')) if user.health_info is defined else '' }}">
+              </div>
+
+              <div class="col-12 d-grid">
+                <button type="submit" class="btn btn-primary">Lưu và tiếp tục</button>
+              </div>
+            </form>
+          </div>
+        </div>
+        <div class="text-center mt-3">
+          <a href="{{ url_for('chat.chat') }}" class="text-decoration-none">Bỏ qua và vào chat</a>
+        </div>
+      </div>
+    </div>
+
+    {# ===== Khối hiển thị kết quả phân tích & kế hoạch tập luyện ===== #}
+    {% set summary = user.health_summary if user.health_summary is defined else None %}
+    {% if show_result or summary %}
+    <div class="row justify-content-center mt-4">
+      <div class="col-12 col-lg-8">
+        <div class="card shadow-sm mb-3">
+          <div class="card-header fw-semibold">Phân tích sức khỏe</div>
+          <div class="card-body">
+            {% if summary %}
+              <div><strong>BMI:</strong> {{ summary.bmi }} ({{ summary.bmi_category }})</div>
+              <ul class="mt-2 mb-0">
+                {% for n in summary.notes %}
+                  <li>{{ n }}</li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <div class="text-muted">Chưa có dữ liệu phân tích.</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="card shadow-sm">
+          <div class="card-header fw-semibold">Định hướng tập luyện</div>
+          <div class="card-body">
+            {% if summary and summary.plan %}
+              <div class="mb-2"><strong>Mục tiêu:</strong> {{ summary.plan.goal }}</div>
+              <div class="mb-2">
+                <strong>Lịch gợi ý (tuần):</strong>
+                <ul class="mb-0">
+                  {% for d in summary.plan.weekly_schedule %}
+                    <li>{{ d }}</li>
+                  {% endfor %}
+                </ul>
+              </div>
+              <div class="mb-2">
+                <strong>Dinh dưỡng:</strong>
+                <ul class="mb-0">
+                  {% for x in summary.plan.nutrition %}
+                    <li>{{ x }}</li>
+                  {% endfor %}
+                </ul>
+              </div>
+              {% if summary.plan.warnings %}
+              <div class="text-danger">
+                <strong>Lưu ý:</strong>
+                <ul class="mb-0">
+                  {% for w in summary.plan.warnings %}
+                    <li>{{ w }}</li>
+                  {% endfor %}
+                </ul>
+              </div>
+              {% endif %}
+            {% else %}
+              <div class="text-muted">Chưa có kế hoạch.</div>
+            {% endif %}
+            <div class="text-center mt-3">
+              <a href="{{ url_for('chat.chat') }}" class="btn btn-success">Tiếp tục vào chat</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Thêm card: Biểu đồ phân tích -->
+    <div class="row justify-content-center mt-4">
+      <div class="col-12 col-lg-8">
+        <div class="card shadow-sm">
+          <div class="card-header fw-semibold">Biểu đồ phân tích</div>
+          <div class="card-body">
+            <div class="row g-4">
+              <div class="col-12">
+                <canvas id="bmiChart" height="120"></canvas>
+              </div>
+              <div class="col-12 col-md-6">
+                <canvas id="trainingChart"></canvas>
+              </div>
+              <div class="col-12 col-md-6">
+                <div class="small text-muted">
+                  Ghi chú: Thanh BMI hiển thị vùng màu theo chuẩn WHO và vạch đánh dấu BMI hiện tại.
+                  Biểu đồ tròn ước lượng số buổi/tuần theo kế hoạch gợi ý.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <script>
+    // Dữ liệu summary từ server
+    const summaryData = {{ (user.health_summary if user.health_summary is defined else None) | tojson | safe }};
+
+    if (summaryData) {
+      // --------- BMI Horizontal Stacked Bar + marker ----------
+      const bmi = typeof summaryData.bmi === 'number' ? summaryData.bmi : null;
+      const ctxBmi = document.getElementById('bmiChart').getContext('2d');
+
+      // Các vùng: <18.5 | 18.5-24.9 | 25-29.9 | >=30 (tối đa trục tới 40)
+      const bands = [
+        { label: 'Thiếu cân', value: 18.5, color: '#a5d8ff' },
+        { label: 'Bình thường', value: 25 - 18.5, color: '#c3f0ca' },
+        { label: 'Thừa cân', value: 30 - 25, color: '#ffe8a3' },
+        { label: 'Béo phì', value: 40 - 30, color: '#ffb4a2' },
+      ];
+
+      const bmiMarkerPlugin = {
+        id: 'bmiMarker',
+        afterDatasetsDraw(chart, args, pluginOptions) {
+          if (bmi == null) return;
+          const { ctx, chartArea: { left, right, top, bottom }, scales: { x } } = chart;
+          const xPos = x.getPixelForValue(Math.max(0, Math.min(40, bmi)));
+          ctx.save();
+          ctx.strokeStyle = '#e63946';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(xPos, top);
+          ctx.lineTo(xPos, bottom);
+          ctx.stroke();
+
+          // Label
+          ctx.fillStyle = '#e63946';
+          ctx.font = '12px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`BMI: ${bmi}`, xPos, top - 6);
+          ctx.restore();
+        }
+      };
+
+      new Chart(ctxBmi, {
+        type: 'bar',
+        data: {
+          labels: ['BMI'],
+          datasets: bands.map(b => ({
+            label: b.label,
+            data: [b.value],
+            backgroundColor: b.color,
+            stack: 'bmi'
+          }))
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          indexAxis: 'y',
+          plugins: {
+            legend: { position: 'bottom' },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              min: 0,
+              max: 40,
+              ticks: { stepSize: 5 }
+            },
+            y: { stacked: true }
+          }
+        },
+        plugins: [bmiMarkerPlugin]
+      });
+
+      // --------- Training Distribution Doughnut ----------
+      const sched = (summaryData.plan && Array.isArray(summaryData.plan.weekly_schedule)) ? summaryData.plan.weekly_schedule : [];
+
+      function parseSessions(str) {
+        // Lấy số buổi từ "3-4 buổi" hoặc "3 buổi"
+        const m = str.match(/(\d+)(?:\s*-\s*(\d+))?\s*buổi/i);
+        if (!m) return 0;
+        const a = parseInt(m[1], 10);
+        const b = m[2] ? parseInt(m[2], 10) : null;
+        return b ? (a + b) / 2 : a;
+      }
+
+      let strength = 0, cardio = 0, mobility = 0, other = 0;
+      sched.forEach(s => {
+        const n = parseSessions(s);
+        const t = s.toLowerCase();
+        if (t.includes('tạ') || t.includes('sức mạnh')) strength += n;
+        else if (t.includes('cardio') || t.includes('hiit')) cardio += n;
+        else if (t.includes('giãn cơ') || t.includes('yoga') || t.includes('linh hoạt')) mobility += n;
+        else other += n;
+      });
+
+      const ctxTrain = document.getElementById('trainingChart').getContext('2d');
+      new Chart(ctxTrain, {
+        type: 'doughnut',
+        data: {
+          labels: ['Sức mạnh', 'Cardio', 'Giãn cơ', 'Khác'],
+          datasets: [{
+            data: [strength, cardio, mobility, other],
+            backgroundColor: ['#74c69d', '#4dabf7', '#ffd166', '#adb5bd'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          plugins: {
+            legend: { position: 'bottom' }
+          }
+        }
+      });
+    }
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chat</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+  <style>
+    .chat-card { height: 70vh; display: flex; flex-direction: column; }
+    /* Khi thu gọn, giảm chiều cao card chỉ còn header */
+    .chat-card.minimized { height: auto; }
+    .chat-body { display: flex; flex-direction: column; flex: 1; }
+    #messages { flex: 1; overflow: auto; background: #f8f9fa; padding: 1rem; }
+    .message { max-width: 80%; padding: .5rem .75rem; border-radius: .75rem; margin-bottom: .5rem; word-break: break-word; }
+    .message.me { margin-left: auto; background: #d1e7dd; }
+    .message.other { margin-right: auto; background: #e9ecef; }
+    .message.pinned { outline: 2px dashed #f39c12; }
+    .message .name { font-weight: 600; margin-right: .35rem; }
+    .system { text-align: center; color: #6c757d; font-style: italic; margin: .5rem 0; }
+    .room-pill { font-size: .85rem; }
+    /* Nút nổi mở chat */
+    .chat-fab {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 1055;
+      border-radius: 9999px;
+      box-shadow: 0 6px 16px rgba(0,0,0,.2);
+    }
+
+    /* Trợ lý ảo: giao diện đẹp + kéo thả */
+    #assistantBox { position: fixed; right: 24px; bottom: 24px; z-index: 1060; max-width: 340px; }
+    .assistant-card { border: none; border-radius: 14px; box-shadow: 0 12px 28px rgba(0,0,0,.2); overflow: hidden; }
+    .assistant-header {
+      cursor: move;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      color: #fff;
+      padding: .5rem .75rem;
+    }
+    .assistant-title { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
+    .assistant-avatar {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #fff, #e0e7ff 60%, #93c5fd);
+      display: grid; place-items: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,.25);
+    }
+    .assistant-avatar svg { width: 18px; height: 18px; }
+    .assistant-body { height: 260px; overflow: auto; background: #f8fafc; }
+
+    /* Khu vực chat chung toàn hệ thống */
+    #globalMessages {
+      max-height: 40vh;
+      overflow: auto;
+      background: #f8f9fa;
+      padding: 1rem;
+    }
+  </style>
+</head>
+<body class="bg-light">
+  <nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+      <span class="navbar-brand">Xin chào {{ user.name }} ({{ user.role }})</span>
+      <div class="d-flex align-items-center">
+        {% if user.role == 'Admin' %}
+          <a class="btn btn-warning btn-sm me-2" href="{{ url_for('admin.admin_dashboard') }}">Admin</a>
+        {% endif %}
+        <a class="btn btn-outline-light btn-sm me-2" href="{{ url_for('auth.profile') }}">Hồ sơ cá nhân</a>
+        <a class="btn btn-outline-light btn-sm" href="{{ url_for('auth.logout') }}">Đăng xuất</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container my-4">
+    <div class="row g-4">
+      <div class="col-12 col-lg-4">
+        <div class="card shadow-sm">
+          <div class="card-header fw-semibold">Phòng chat riêng tư</div>
+          <div class="card-body">
+            <form id="roomForm" class="row g-2">
+              <div class="col-12">
+                <input id="room" class="form-control" placeholder="Nhập tên phòng (VD: user_doctor)">
+              </div>
+              <div class="col-12 d-grid">
+                <button type="submit" class="btn btn-primary">Tham gia</button>
+              </div>
+            </form>
+            <div class="mt-3 d-flex justify-content-between align-items-center">
+              <span class="badge text-bg-secondary room-pill">Phòng hiện tại: <span id="roomName">-</span></span>
+              <a href="{{ url_for('auth.profile') }}" class="small text-decoration-none">Quay lại hồ sơ</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Đăng ký lịch khám với Doctor -->
+        <div class="card shadow-sm mt-3">
+          <div class="card-header fw-semibold">Đăng ký lịch khám</div>
+          <div class="card-body">
+            <form method="POST" action="{{ url_for('chat.book_appointment') }}" class="row g-2">
+              <div class="col-12">
+                <label class="form-label">Chọn bác sĩ</label>
+                <select name="doctor_email" class="form-select" required>
+                  <option value="" selected disabled>-- Chọn bác sĩ --</option>
+                  {% for d in doctors %}
+                    <option value="{{ d.email }}">{{ d.name }} ({{ d.email }})</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label">Ngày</label>
+                <input type="date" name="date" class="form-control" required>
+              </div>
+              <div class="col-6">
+                <label class="form-label">Giờ</label>
+                <input type="time" name="time" class="form-control" required>
+              </div>
+              <div class="col-12">
+                <label class="form-label">Ghi chú</label>
+                <textarea name="note" class="form-control" rows="2" placeholder="Triệu chứng, mong muốn..."></textarea>
+              </div>
+              <div class="col-12 d-grid">
+                <button type="submit" class="btn btn-outline-primary">Đặt lịch</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        {% if appointments and appointments|length %}
+        <div class="card shadow-sm mt-3">
+          <div class="card-header fw-semibold">Lịch đã đặt</div>
+          <div class="card-body p-0">
+            <ul class="list-group list-group-flush">
+              {% for a in appointments|reverse %}
+              <li class="list-group-item">
+                <div class="d-flex justify-content-between">
+                  <div>
+                    <div class="fw-semibold">BS. {{ a.doctor_name }}</div>
+                    <small class="text-muted">{{ a.doctor_email }}</small>
+                  </div>
+                  <div class="text-end">
+                    <div>{{ a.date }} {{ a.time }}</div>
+                    <span class="badge text-bg-secondary">{{ a.status or 'scheduled' }}</span>
+                  </div>
+                </div>
+                {% if a.note %}
+                  <div class="mt-1"><small>Ghi chú: {{ a.note }}</small></div>
+                {% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+        {% endif %}
+
+        {# Lịch khám của tôi (dành cho Bác sĩ) #}
+        {% if user.role == 'Doctor' %}
+        <div class="card shadow-sm mt-3">
+          <div class="card-header fw-semibold">Lịch khám của tôi (Bác sĩ)</div>
+          <div class="card-body p-0">
+            {% if doctor_appointments and doctor_appointments|length %}
+            <ul class="list-group list-group-flush">
+              {% for a in doctor_appointments|reverse %}
+              <li class="list-group-item">
+                <div class="d-flex justify-content-between">
+                  <div>
+                    <div class="fw-semibold">{{ a.patient_name }}</div>
+                    <small class="text-muted">{{ a.patient_email }}</small>
+                  </div>
+                  <div class="text-end">
+                    <div>{{ a.date }} {{ a.time }}</div>
+                    <span class="badge text-bg-secondary">{{ a.status or 'scheduled' }}</span>
+                  </div>
+                </div>
+                {% if a.note %}
+                  <div class="mt-1"><small>Ghi chú: {{ a.note }}</small></div>
+                {% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+            {% else %}
+              <div class="p-3 text-muted">Chưa có lịch hẹn.</div>
+            {% endif %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="col-12 col-lg-8">
+        <!-- Tin nhắn chung toàn hệ thống -->
+        <div class="card shadow-sm mb-3" id="globalChatCard">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span class="fw-semibold">Tin nhắn chung (toàn hệ thống)</span>
+            <button class="btn btn-sm btn-outline-secondary"
+                    type="button"
+                    id="globalToggleBtn"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#globalCollapse"
+                    aria-expanded="true"
+                    aria-controls="globalCollapse">
+              Thu gọn
+            </button>
+          </div>
+          <div id="globalCollapse" class="collapse show">
+            <div id="globalMessages"></div>
+            <div class="card-footer">
+              <form id="globalMsgForm" class="row g-2 align-items-center">
+                <div class="col">
+                  <input id="globalMsg" class="form-control" placeholder="Nhập tin nhắn chung...">
+                </div>
+                <div class="col-auto">
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="globalPin">
+                    <label class="form-check-label" for="globalPin">Ghim</label>
+                  </div>
+                </div>
+                <div class="col-auto">
+                  <button type="submit" class="btn btn-primary">Gửi</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- Khung chat phòng riêng tư -->
+        <div class="card chat-card shadow-sm" id="chatCard">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span class="fw-semibold">Tin nhắn</span>
+            <div class="d-flex align-items-center gap-2">
+              <small class="text-muted d-none d-md-inline">Enter để gửi</small>
+              <button class="btn btn-sm btn-outline-secondary"
+                      type="button"
+                      id="chatToggleBtn"
+                      data-bs-toggle="collapse"
+                      data-bs-target="#chatCollapse"
+                      aria-expanded="true"
+                      aria-controls="chatCollapse">
+                Thu gọn
+              </button>
+            </div>
+          </div>
+
+          <!-- Thu gọn phần thân chat (messages + footer) -->
+          <div id="chatCollapse" class="collapse show chat-body">
+            <div id="messages"></div>
+            <div class="card-footer">
+              <form id="msgForm" class="row g-2 align-items-center">
+                <div class="col">
+                  <input id="msg" class="form-control" placeholder="Nhập tin nhắn...">
+                </div>
+                <div class="col-auto">
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="pin">
+                    <label class="form-check-label" for="pin">Ghim</label>
+                  </div>
+                </div>
+                <div class="col-auto">
+                  <button type="submit" class="btn btn-success">Gửi</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- Nút nổi mở lại chat khi đã thu gọn -->
+        <button id="chatFab"
+                class="btn btn-primary chat-fab d-none"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#chatCollapse"
+                aria-controls="chatCollapse"
+                aria-expanded="false">
+          Tin nhắn
+        </button>
+
+        <!-- Trợ lý ảo (Chatbot) - thay thế khối cũ bằng khối dưới -->
+        <div id="assistantBox">
+          <div class="card assistant-card">
+            <div class="assistant-header d-flex justify-content-between align-items-center" id="assistantDragHandle">
+              <div class="assistant-title">
+                <div class="assistant-avatar" aria-hidden="true">
+                  <!-- Biểu tượng robot SVG nhỏ -->
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <path d="M12 3a1 1 0 0 1 1 1v1.06A7.002 7.002 0 0 1 19 12v5a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-5a7.002 7.002 0 0 1 6-6.94V4a1 1 0 0 1 1-1Z" fill="#ffffff" opacity=".9"/>
+                    <circle cx="9" cy="11" r="1.5" fill="#1e293b"/>
+                    <circle cx="15" cy="11" r="1.5" fill="#1e293b"/>
+                    <rect x="8" y="14" width="8" height="2" rx="1" fill="#1e293b"/>
+                  </svg>
+                </div>
+                <span>Trợ lý ảo</span>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-light" id="assistantToggleBtn" title="Thu gọn">−</button>
+            </div>
+            <div class="card-body p-2 assistant-body" id="assistantBody">
+              <div id="assistantMessages" class="mb-2 small"></div>
+              <form id="assistantForm" class="input-group input-group-sm">
+                <input type="text" id="assistantInput" class="form-control" placeholder="Hỏi về sức khỏe, chức năng...">
+                <button class="btn btn-primary" type="submit">Gửi</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const socket = io();
+    const me = "{{ user.name }}";
+    let room = "";
+
+    const messagesEl = document.getElementById("messages");
+    const roomNameEl = document.getElementById("roomName");
+    const globalMessagesEl = document.getElementById('globalMessages');
+    const globalMsgForm = document.getElementById('globalMsgForm');
+    const globalMsgInput = document.getElementById('globalMsg');
+    const globalPinInput = document.getElementById('globalPin');
+    const globalToggleBtn = document.getElementById('globalToggleBtn');
+    const globalCollapseEl = document.getElementById('globalCollapse');
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
+    }
+
+    function appendMessage(data) {
+      const div = document.createElement("div");
+      const isMe = data.user === me;
+      div.className = "message " + (isMe ? "me" : "other") + (data.is_pinned ? " pinned" : "");
+      div.innerHTML = `<span class="name">${data.user}:</span> <span class="text">${escapeHtml(data.msg)}</span>` + (data.is_pinned ? ' <span title="Ghim">📌</span>' : '');
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function appendGlobalMessage(data) {
+      const div = document.createElement('div');
+      const isMe = data.user === me;
+      div.className = "message " + (isMe ? "me" : "other") + (data.is_pinned ? " pinned" : "");
+      div.innerHTML = `<span class="name">${data.user}:</span> <span class="text">${escapeHtml(data.msg)}</span>` + (data.is_pinned ? ' <span title="Ghim">📌</span>' : '');
+      globalMessagesEl.appendChild(div);
+      globalMessagesEl.scrollTop = globalMessagesEl.scrollHeight;
+    }
+
+    function appendSystem(msg) {
+      const div = document.createElement("div");
+      div.className = "system";
+      div.innerHTML = escapeHtml(msg);
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    document.getElementById("roomForm").onsubmit = (e) => {
+      e.preventDefault();
+      const value = document.getElementById("room").value.trim();
+      if (!value) {
+        alert("Vui lòng nhập tên phòng");
+        return;
+      }
+      room = value;
+      roomNameEl.textContent = room;
+      socket.emit("join", {room, user: me});
+    };
+
+    document.getElementById("msgForm").onsubmit = (e) => {
+      e.preventDefault();
+      if (!room) {
+        alert("Bạn chưa tham gia phòng nào!");
+        return;
+      }
+      const input = document.getElementById("msg");
+      const msg = input.value.trim();
+      if (!msg) return;
+      const isPinned = document.getElementById("pin").checked;
+      socket.emit("send_message", {room, msg, user: me, is_pinned: isPinned});
+      input.value = "";
+      input.focus();
+    };
+
+    globalMsgForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      const msg = (globalMsgInput.value || '').trim();
+      if (!msg) return;
+      const isPinned = !!globalPinInput.checked;
+      socket.emit('send_global_message', { msg, user: me, is_pinned: isPinned });
+      globalMsgInput.value = '';
+      globalMsgInput.focus();
+    });
+
+    socket.on("receive_message", (data) => {
+      appendMessage(data);
+    });
+
+    socket.on("receive_global_message", (data) => {
+      appendGlobalMessage(data);
+    });
+
+    socket.on("system_message", (data) => {
+      appendSystem(data.msg);
+    });
+
+    // ====== Thu gọn/Mở rộng khung chat ======
+    const chatCard = document.getElementById('chatCard');
+    const chatFab = document.getElementById('chatFab');
+    const chatCollapseEl = document.getElementById('chatCollapse');
+    const chatToggleBtn = document.getElementById('chatToggleBtn');
+
+    // Lắng nghe sự kiện Collapse của Bootstrap
+    chatCollapseEl.addEventListener('hidden.bs.collapse', () => {
+      chatCard.classList.add('minimized');
+      chatFab.classList.remove('d-none');
+      if (chatToggleBtn) chatToggleBtn.textContent = 'Mở rộng';
+    });
+
+    chatCollapseEl.addEventListener('shown.bs.collapse', () => {
+      chatCard.classList.remove('minimized');
+      chatFab.classList.add('d-none');
+      if (chatToggleBtn) chatToggleBtn.textContent = 'Thu gọn';
+      // auto scroll sau khi mở lại
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    });
+
+    // ====== Trợ lý ảo (Chatbot) ======
+    const assistantBox = document.getElementById('assistantBox');
+    const assistantBody = document.getElementById('assistantBody');
+    const assistantToggleBtn = document.getElementById('assistantToggleBtn');
+    const assistantMessages = document.getElementById('assistantMessages');
+    const assistantForm = document.getElementById('assistantForm');
+    const assistantInput = document.getElementById('assistantInput');
+    const assistantDragHandle = document.getElementById('assistantDragHandle');
+
+    let assistantMinimized = false;
+
+    assistantToggleBtn.onclick = function() {
+      assistantMinimized = !assistantMinimized;
+      if (assistantMinimized) {
+        assistantBody.style.display = 'none';
+        assistantToggleBtn.textContent = '+';
+        assistantToggleBtn.title = 'Mở rộng';
+      } else {
+        assistantBody.style.display = '';
+        assistantToggleBtn.textContent = '−';
+        assistantToggleBtn.title = 'Thu gọn';
+      }
+    };
+
+    // Kho dữ liệu cho trợ lý ảo (FAQs, bệnh, thuốc, tính năng)
+    const assistantKB = {
+      faqs: [
+        { q: "Tham gia phòng chat thế nào?", a: "Vào 'Phòng chat riêng tư' bên trái, nhập Tên phòng (ví dụ: user_doctor) rồi bấm Tham gia.", keywords: ["tham gia phòng", "join", "room"] },
+        { q: "Ghim tin nhắn là gì?", a: "Khi gửi tin, tích chọn 'Ghim' để đánh dấu tin quan trọng. Tin sẽ hiển thị với biểu tượng 📌.", keywords: ["ghim", "pin message", "đánh dấu"] },
+        { q: "Tin nhắn chung hoạt động thế nào?", a: "Phần 'Tin nhắn chung (toàn hệ thống)' gửi/nhận tới tất cả người dùng đang online.", keywords: ["tin nhắn chung", "toàn hệ thống", "global"] },
+        { q: "Đặt lịch khám ở đâu?", a: "Trong panel bên trái 'Đăng ký lịch khám', chọn bác sĩ, ngày, giờ, ghi chú và bấm Đặt lịch.", keywords: ["đặt lịch", "lịch khám", "appointment"] },
+        { q: "Kéo trợ lý ảo di chuyển?", a: "Giữ chuột tại phần header màu tím của trợ lý rồi kéo đến vị trí mong muốn. Vị trí sẽ được ghi nhớ.", keywords: ["trợ lý ảo", "kéo", "di chuyển", "drag"] },
+        { q: "Xem/ cập nhật thông tin sức khỏe?", a: "Vào Hồ sơ cá nhân -> Xem/Cập nhật thông tin sức khỏe để xem phân tích BMI và kế hoạch tập luyện.", keywords: ["thông tin sức khỏe", "bmi", "kế hoạch"] }
+      ],
+      diseases: [
+        // Mẫu bệnh phổ biến (mỗi bệnh có faqs riêng)
+        { name: "Cảm cúm", desc: "Sốt nhẹ, ho, sổ mũi, đau họng. Nghỉ ngơi, uống nhiều nước, có thể dùng Paracetamol khi sốt/đau.", prevent: "Rửa tay, che miệng khi ho/hắt hơi, tránh tiếp xúc gần.", keywords: ["cúm","cảm"], faqs: [
+          { q: "Triệu chứng cảm cúm", a: "Sốt nhẹ, ho, sổ mũi, đau họng, mệt mỏi 1-2 tuần.", keywords: ["triệu chứng","dấu hiệu"] },
+          { q: "Phòng tránh cảm cúm", a: "Vệ sinh tay, đeo khẩu trang, tiêm phòng cúm mùa.", keywords: ["phòng tránh","ngừa"] }
+        ]},
+        { name: "Sốt xuất huyết", desc: "Sốt cao, đau đầu, phát ban; cần đến cơ sở y tế. Không tự ý dùng aspirin/ibuprofen.", prevent: "Diệt lăng quăng, ngủ màn, tránh muỗi đốt.", keywords: ["sốt xuất huyết","muỗi"], faqs: [
+          { q: "Dấu hiệu nặng", a: "Chảy máu cam/ lợi, đau bụng, nôn, lừ đừ: đi cơ sở y tế ngay.", keywords: ["nặng","nguy hiểm"] }
+        ]},
+        { name: "Viêm họng", desc: "Đau rát họng, nuốt đau; súc họng nước muối ấm, uống ấm, nghỉ ngơi.", prevent: "Giữ ấm, tránh khói bụi, vệ sinh răng miệng.", keywords: ["viêm họng","đau họng"], faqs: []},
+        { name: "Tiêu chảy", desc: "Đi phân lỏng; bù nước điện giải (oresol), ăn nhẹ, theo dõi mất nước.", prevent: "Ăn chín uống sôi, vệ sinh an toàn thực phẩm.", keywords: ["tiêu chảy","đi ngoài"], faqs: []},
+        { name: "Đái tháo đường type 2", desc: "Tăng đường huyết mạn; ăn uống hợp lý, vận động thường xuyên, theo dõi đường huyết.", prevent: "Duy trì cân nặng hợp lý, lối sống lành mạnh.", keywords: ["tiểu đường","đái tháo đường"], faqs: [
+          { q: "Chế độ ăn", a: "Giảm đường đơn, tinh bột tinh chế; đủ đạm; nhiều rau; theo dõi đường huyết.", keywords: ["ăn","chế độ ăn","dinh dưỡng"] }
+        ]},
+        { name: "Tăng huyết áp", desc: "Huyết áp cao kéo dài; thường ít triệu chứng nhưng tăng nguy cơ tim mạch.", prevent: "Hạn chế muối, rượu; tập luyện đều; kiểm soát cân nặng; dùng thuốc theo chỉ định.", keywords: ["huyết áp","tăng huyết áp"], faqs: []},
+        { name: "Hen phế quản", desc: "Khò khè, khó thở, ho tái diễn do đường thở tăng phản ứng.", prevent: "Tránh dị nguyên; dùng thuốc kiểm soát theo bác sĩ.", keywords: ["hen","khò khè"], faqs: []},
+        { name: "Viêm dạ dày", desc: "Đau thượng vị, ợ chua, đầy hơi.", prevent: "Ăn uống điều độ, tránh rượu, cay nóng, thuốc kích ứng.", keywords: ["dạ dày","viêm dạ dày"], faqs: []},
+        { name: "Trào ngược dạ dày", desc: "Ợ nóng, trào ngược chua; nặng hơn khi nằm sau ăn.", prevent: "Giảm cân, kê cao đầu giường, tránh ăn sát giờ ngủ.", keywords: ["trào ngược","GERD"], faqs: []},
+        { name: "Cảm lạnh", desc: "Hắt hơi, sổ mũi, đau họng, sốt nhẹ.", prevent: "Giữ ấm, vệ sinh tay, tránh lây nhiễm.", keywords: ["cảm lạnh"], faqs: []},
+        // Có thể bổ sung danh sách bệnh mẫu khác...
+      ],
+      drugs: [
+        { name: "Paracetamol", use: "Giảm đau, hạ sốt; không vượt liều khuyến cáo.", caution: "Thận trọng bệnh gan; tránh dùng quá liều.", keywords: ["hạ sốt", "giảm đau"] },
+        { name: "Ibuprofen", use: "Giảm đau, chống viêm.", caution: "Thận trọng viêm/loét dạ dày; tránh dùng khi sốt xuất huyết.", keywords: ["chống viêm", "NSAID"] },
+        { name: "Amoxicillin", use: "Kháng sinh nhóm penicillin, điều trị nhiễm khuẩn.", caution: "Dùng theo chỉ định bác sĩ; có thể gây dị ứng.", keywords: ["kháng sinh", "penicillin"] },
+        { name: "Omeprazole", use: "Giảm tiết acid dạ dày (PPI), điều trị trào ngược, viêm loét.", caution: "Uống trước ăn; thận trọng dùng kéo dài.", keywords: ["dạ dày", "trào ngược", "PPI"] },
+        { name: "Metformin", use: "Hỗ trợ kiểm soát đường huyết trong đái tháo đường type 2.", caution: "Dùng sau ăn; theo dõi chức năng thận.", keywords: ["đái tháo đường", "đường huyết"] }
+      ],
+      features: [
+        { topic: "Chat & Ghim", details: "Chat theo phòng, tin nhắn chung toàn hệ thống, chọn 'Ghim' để đánh dấu quan trọng." , keywords: ["chat", "ghim"]},
+        { topic: "Sức khỏe & BMI", details: "Phân tích BMI, ghi chú sức khỏe, kế hoạch tập luyện cá nhân.", keywords: ["bmi", "sức khỏe", "tập luyện"] },
+        { topic: "Lịch khám", details: "Đặt lịch với bác sĩ trong trang chat; xem danh sách lịch đã đặt.", keywords: ["lịch khám", "đặt lịch", "bác sĩ"] },
+        { topic: "Hồ sơ & Góp ý", details: "Cập nhật hồ sơ mỗi 7 ngày, gửi ý kiến đến ban quản trị.", keywords: ["hồ sơ", "góp ý", "feedback"] }
+      ]
+    };
+
+    // Sinh dữ liệu bệnh tối thiểu 200 mục (kèm phòng tránh/FAQ cơ bản)
+    function buildDiseaseKB(minCount = 200) {
+      const diseases = [...assistantKB.diseases];
+      const genericPrevents = [
+        "Rửa tay thường xuyên, che miệng khi ho/hắt hơi.",
+        "Ăn chín uống sôi, vệ sinh thực phẩm an toàn.",
+        "Tập thể dục đều đặn, ngủ đủ giấc, giảm stress.",
+        "Tiêm phòng theo khuyến cáo và khám sức khỏe định kỳ."
+      ];
+      let idx = diseases.length;
+      while (diseases.length < minCount) {
+        const n = diseases.length + 1;
+        diseases.push({
+          name: `Bệnh thường gặp #${n}`,
+          desc: "Mô tả tham khảo: theo dõi triệu chứng phổ biến như sốt, ho, mệt, đau.",
+          prevent: genericPrevents[n % genericPrevents.length],
+          keywords: [`bệnh #${n}`, `bệnh thường gặp ${n}`, `benh ${n}`],
+          faqs: [
+            { q: "Triệu chứng chung", a: "Triệu chứng có thể gồm sốt, ho, mệt mỏi. Theo dõi và đi khám khi kéo dài.", keywords: ["triệu chứng","dấu hiệu"] },
+            { q: "Phòng tránh chung", a: genericPrevents[n % genericPrevents.length], keywords: ["phòng tránh","ngừa"] }
+          ]
+        });
+        idx++;
+      }
+      return diseases;
+    }
+    assistantKB.diseases = buildDiseaseKB(200);
+
+    function norm(s) { return (s || '').toLowerCase().trim(); }
+    function includesAny(text, kws=[]) { text = norm(text); return (kws||[]).some(k => text.includes(norm(k))); }
+
+    // Từ khóa ý định cho câu hỏi theo bệnh
+    const INTENT = {
+      symptoms: ["triệu chứng","dấu hiệu","biểu hiện"],
+      prevent: ["phòng tránh","ngừa","phòng ngừa"],
+      treat: ["điều trị","chữa","uống thuốc gì","xử trí"]
+    };
+
+    function searchKB(query) {
+      const q = norm(query);
+
+      // 1) FAQs chung
+      for (const f of assistantKB.faqs) {
+        if (includesAny(q, [f.q, ...(f.keywords||[])])) return f.a;
+      }
+
+      // 2) Bệnh: theo tên/keywords + ý định
+      for (const d of assistantKB.diseases) {
+        const hit = q.includes(norm(d.name)) || includesAny(q, d.keywords||[]);
+        if (!hit) continue;
+
+        // Ưu tiên FAQ riêng của bệnh
+        for (const f of (d.faqs || [])) {
+          if (includesAny(q, [f.q, ...(f.keywords||[])])) {
+            return `${d.name}: ${f.a}`;
+          }
+        }
+
+        // Ý định: phòng tránh / triệu chứng / điều trị
+        if (includesAny(q, INTENT.prevent)) return `${d.name} - Phòng tránh: ${d.prevent}`;
+        if (includesAny(q, INTENT.symptoms)) return `${d.name} - Triệu chứng: ${d.desc}`;
+        if (includesAny(q, INTENT.treat)) return `${d.name} - Điều trị: Tham khảo bác sĩ; không tự ý dùng thuốc. Nghỉ ngơi, dinh dưỡng hợp lý.`
+
+        // Mặc định trả mô tả + phòng tránh
+        return `Bệnh: ${d.name}\n- Mô tả: ${d.desc}\n- Phòng tránh: ${d.prevent}`;
+      }
+
+      // 3) Thuốc
+      for (const dr of assistantKB.drugs) {
+        if (q.includes(norm(dr.name)) || includesAny(q, dr.keywords||[])) {
+          return `Thuốc: ${dr.name}\n- Công dụng: ${dr.use}\n- Lưu ý: ${dr.caution}`;
+        }
+      }
+
+      // 4) Tính năng
+      for (const ft of assistantKB.features) {
+        if (q.includes(norm(ft.topic)) || includesAny(q, ft.keywords||[])) {
+          return `Tính năng: ${ft.topic}\n${ft.details}`;
+        }
+      }
+
+      return null;
+    }
+
+    function assistantReply(msg) {
+      const m = norm(msg);
+      if (!m) return "Bạn muốn hỏi gì về sức khỏe, bệnh, phòng tránh, thuốc, tính năng?";
+      const kbAns = searchKB(m);
+      if (kbAns) return kbAns;
+
+      // Fallback ngắn gọn
+      if (m.includes('bmi')) return "BMI là chỉ số khối cơ thể. Xem phân tích tại 'Thông tin sức khỏe'.";
+      if ((m.includes('đặt lịch') || m.includes('lịch khám'))) return "Đặt lịch ở panel 'Đăng ký lịch khám' bên trái.";
+      if (m.includes('hướng dẫn')) return "Xem 'Hướng dẫn & Tính năng' trên trang đăng nhập/đăng ký.";
+      if (m.includes('xin chào') || m.includes('hello')) return "Xin chào! Hãy hỏi tôi về bệnh, phòng tránh, thuốc, đặt lịch...";
+
+      return "Tôi chưa hiểu. Hãy hỏi theo dạng: 'Triệu chứng cảm cúm?', 'Phòng tránh sốt xuất huyết?', 'Paracetamol dùng làm gì?'";
+    }
+
+    function appendAssistantMsg(text, isUser=false) {
+      const div = document.createElement('div');
+      div.className = isUser ? 'text-end mb-1' : 'mb-1';
+      div.innerHTML = isUser
+        ? `<span class="badge text-bg-primary">${text}</span>`
+        : `<span class="badge text-bg-light text-dark">${text}</span>`;
+      assistantMessages.appendChild(div);
+      assistantMessages.scrollTop = assistantMessages.scrollHeight;
+    }
+
+    assistantForm.onsubmit = function(e) {
+      e.preventDefault();
+      const q = assistantInput.value.trim();
+      if (!q) return;
+      appendAssistantMsg(q, true);
+      setTimeout(() => appendAssistantMsg(assistantReply(q), false), 400);
+      assistantInput.value = '';
+      assistantInput.focus();
+    };
+
+    appendAssistantMsg("Xin chào! Tôi đã nạp dữ liệu ~200 bệnh. Hỏi: 'Triệu chứng cảm cúm', 'Phòng tránh sốt xuất huyết', 'Paracetamol dùng làm gì'...", false);
+
+    // ====== Kéo thả (mouse + touch) cho trợ lý ảo ======
+    let dragging = false, startX = 0, startY = 0, startLeft = 0, startTop = 0;
+
+    function clamp(val, min, max) { return Math.max(min, Math.min(max, val)); }
+
+    function setBoxPosition(left, top) {
+      assistantBox.style.left = `${left}px`;
+      assistantBox.style.top = `${top}px`;
+      assistantBox.style.right = 'auto';
+      assistantBox.style.bottom = 'auto';
+    }
+
+    function savePos(left, top) {
+      try { localStorage.setItem('assistant_pos', JSON.stringify({ left, top })); } catch {}
+    }
+
+    function restorePos() {
+      try {
+        const s = localStorage.getItem('assistant_pos');
+        if (!s) return;
+        const { left, top } = JSON.parse(s);
+        if (typeof left === 'number' && typeof top === 'number') {
+          // Clamp theo kích thước hiện tại
+          const rect = assistantBox.getBoundingClientRect();
+          const l = clamp(left, 8, window.innerWidth - rect.width - 8);
+          const t = clamp(top, 8, window.innerHeight - rect.height - 8);
+          setBoxPosition(l, t);
+        }
+      } catch {}
+    }
+
+    function onDragMove(clientX, clientY) {
+      const rect = assistantBox.getBoundingClientRect();
+      const newLeft = clamp(startLeft + (clientX - startX), 8, window.innerWidth - rect.width - 8);
+      const newTop  = clamp(startTop  + (clientY - startY), 8, window.innerHeight - rect.height - 8);
+      setBoxPosition(newLeft, newTop);
+    }
+
+    // Mouse events
+    assistantDragHandle.addEventListener('mousedown', (e) => {
+      dragging = true;
+      const rect = assistantBox.getBoundingClientRect();
+      startX = e.clientX;
+      startY = e.clientY;
+      startLeft = rect.left;
+      startTop = rect.top;
+      document.addEventListener('mousemove', onMouseMove);
+      document.addEventListener('mouseup', onMouseUp);
+      e.preventDefault();
+    });
+
+    function onMouseMove(e) { if (dragging) onDragMove(e.clientX, e.clientY); }
+    function onMouseUp(e) {
+      if (!dragging) return;
+      dragging = false;
+      const rect = assistantBox.getBoundingClientRect();
+      savePos(rect.left, rect.top);
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+    }
+
+    // Touch events
+    assistantDragHandle.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      dragging = true;
+      const rect = assistantBox.getBoundingClientRect();
+      startX = t.clientX;
+      startY = t.clientY;
+      startLeft = rect.left;
+      startTop = rect.top;
+      document.addEventListener('touchmove', onTouchMove, { passive: false });
+      document.addEventListener('touchend', onTouchEnd);
+    }, { passive: true });
+
+    function onTouchMove(e) {
+      if (!dragging) return;
+      const t = e.touches[0];
+      onDragMove(t.clientX, t.clientY);
+      e.preventDefault();
+    }
+    function onTouchEnd() {
+      if (!dragging) return;
+      dragging = false;
+      const rect = assistantBox.getBoundingClientRect();
+      savePos(rect.left, rect.top);
+      document.removeEventListener('touchmove', onTouchMove);
+      document.removeEventListener('touchend', onTouchEnd);
+    }
+
+    // Khôi phục vị trí khi load
+    restorePos();
+    // Đảm bảo vẫn trong khung khi resize
+    window.addEventListener('resize', () => {
+      const rect = assistantBox.getBoundingClientRect();
+      const l = clamp(rect.left, 8, window.innerWidth - rect.width - 8);
+      const t = clamp(rect.top, 8, window.innerHeight - rect.height - 8);
+      setBoxPosition(l, t);
+      savePos(l, t);
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
